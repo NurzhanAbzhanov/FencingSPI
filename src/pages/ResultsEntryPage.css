@@ -204,6 +204,22 @@
     border-bottom: 1px solid #d7dce3;
 }
 
+.bout-count-exception {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 0;
+    cursor: pointer;
+}
+.bout-count-exception input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    min-height: 0;
+    flex: 0 0 18px;
+    accent-color: #1976a3;
+}
+.bout-count-exception span { min-width: 0; }
+
 .score-grid {
     display: grid;
     grid-template-columns: minmax(100px, 0.65fr) minmax(170px, 1fr) minmax(170px, 1fr) 92px;

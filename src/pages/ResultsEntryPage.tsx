@@ -63,6 +63,7 @@ export default function ResultsEntryPage({
     const [status, setStatus] = useState("");
     const [error, setError] = useState("");
     const [saving, setSaving] = useState(false);
+    const [allowShortMatch, setAllowShortMatch] = useState(false);
     const formRef = useRef<HTMLFormElement>(null);
 
     const genderTeams = useMemo(
@@ -81,7 +82,7 @@ export default function ResultsEntryPage({
     );
     const totals = calculateTotals(form);
     const canSubmit =
-        getValidationError(form, genderTeams, hostNames) === "";
+        getValidationError(form, genderTeams, hostNames, allowShortMatch) === "";
 
     function updateField(field: keyof EntryForm, value: string) {
         setForm((current) => ({
@@ -109,7 +110,8 @@ export default function ResultsEntryPage({
         const validationError = getValidationError(
             form,
             genderTeams,
-            hostNames
+            hostNames,
+            allowShortMatch
         );
 
         if (validationError) {
@@ -147,6 +149,7 @@ export default function ResultsEntryPage({
         try {
             await onSaveSubmission(submission);
             setEditingId(null);
+            setAllowShortMatch(false);
             setForm((current) => clearMatchFields(current));
             setError("");
             setStatus(existingSubmission ? "Result updated." : "Result saved.");
@@ -175,6 +178,7 @@ export default function ResultsEntryPage({
             await onDeleteSubmission(submission);
             if (editingId === id) {
                 setEditingId(null);
+                setAllowShortMatch(false);
                 setForm(createInitialForm());
             }
             setStatus("Result deleted.");
@@ -189,6 +193,7 @@ export default function ResultsEntryPage({
 
     function handleEdit(submission: MatchSubmission) {
         setEditingId(submission.id);
+        setAllowShortMatch(WEAPONS.some(weapon => submission[weapon.left] + submission[weapon.right] < 9));
         setForm(createFormFromSubmission(submission));
         setError("");
         setStatus("");
@@ -199,6 +204,7 @@ export default function ResultsEntryPage({
 
     function resetForm() {
         setEditingId(null);
+        setAllowShortMatch(false);
         setForm(createInitialForm());
         setError("");
         setStatus("");
@@ -375,6 +381,12 @@ export default function ResultsEntryPage({
                         </FormField>
                     </div>
 
+                    <label className="bout-count-exception">
+                        <input type="checkbox" checked={allowShortMatch} disabled={saving}
+                            onChange={event => {setAllowShortMatch(event.target.checked);setError('');setStatus('');}} />
+                        <span>Allow fewer than 9 bouts per weapon</span>
+                    </label>
+
                     <div className="score-entry" aria-label="Squad scores">
                         <div className="score-grid score-grid-header">
                             <span>Weapon</span>
@@ -387,6 +399,11 @@ export default function ResultsEntryPage({
                             const weaponTotal =
                                 toNumber(form[weapon.left]) +
                                 toNumber(form[weapon.right]);
+                            const countComplete = weaponTotal === 9 || (
+                                allowShortMatch && weaponTotal < 9 &&
+                                parseScore(form[weapon.left]) !== undefined &&
+                                parseScore(form[weapon.right]) !== undefined
+                            );
 
                             return (
                                 <div className="score-grid score-grid-row" key={weapon.label}>
@@ -407,10 +424,10 @@ export default function ResultsEntryPage({
                                     />
                                     <span
                                         className={`weapon-count ${
-                                            weaponTotal === 9 ? "complete" : ""
+                                            countComplete ? "complete" : ""
                                         }`}
                                     >
-                                        {weaponTotal} / 9
+                                        {allowShortMatch ? `${weaponTotal} bouts` : `${weaponTotal} / 9`}
                                     </span>
                                 </div>
                             );
@@ -422,10 +439,10 @@ export default function ResultsEntryPage({
                             <output>{totals.right}</output>
                             <output
                                 className={
-                                    totals.count === 27 ? "complete" : ""
+                                    totals.count === 27 || (allowShortMatch && canSubmit) ? "complete" : ""
                                 }
                             >
-                                {totals.count} / 27
+                                {allowShortMatch ? `${totals.count} bouts` : `${totals.count} / 27`}
                             </output>
                         </div>
                     </div>
@@ -453,6 +470,7 @@ export default function ResultsEntryPage({
                         type="button"
                         onClick={() => {
                             if (editingId === null) {
+                                setAllowShortMatch(false);
                                 setForm((current) => clearMatchFields(current));
                                 setError("");
                                 setStatus("");
@@ -464,9 +482,9 @@ export default function ResultsEntryPage({
                         {editingId === null ? "Clear match" : "Cancel editing"}
                     </button>
                     <span className="form-readiness">
-                        {totals.count === 27
+                        {allowShortMatch ? `Exception enabled: ${totals.count} bouts recorded` : totals.count === 27
                             ? "Bout count complete"
-                            : `${27 - totals.count} bouts remaining`}
+                            : totals.count > 27 ? 'Bout count exceeds 27' : `${27 - totals.count} bouts remaining`}
                     </span>
                 </div>
             </form>
@@ -693,7 +711,8 @@ function calculateTotals(form: EntryForm) {
 function getValidationError(
     form: EntryForm,
     teams: Team[],
-    hostNames: string[]
+    hostNames: string[],
+    allowShortMatch: boolean
 ): string {
     if (!form.gender) {
         return "Select a gender.";
@@ -729,9 +748,16 @@ function getValidationError(
             return `Enter whole-number ${weapon.label} scores from 0 to 9.`;
         }
 
-        if (left + right !== 9) {
+        if (allowShortMatch && left + right > 9) {
+            return `${weapon.label} scores cannot exceed 9 bouts.`;
+        }
+        if (!allowShortMatch && left + right !== 9) {
             return `${weapon.label} scores must total 9 bouts.`;
         }
+    }
+
+    if (allowShortMatch && calculateTotals(form).count === 0) {
+        return 'Enter at least one fenced bout.';
     }
 
     return "";

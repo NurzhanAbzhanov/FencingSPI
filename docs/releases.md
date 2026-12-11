@@ -20,6 +20,14 @@ Do not report a deployment as complete when authentication or deployment verific
 - Use actual local date for completed/upcoming display. No edits to stored source or SPI/match/poll data.
 - Apply the plugin update once to expose the new page and controls in WordPress. Subsequent calendar publication changes come from Supabase; no new plugin ZIP is needed for those content updates.
 
+## WordPress 1.7.1 Bout-Count Exceptions
+
+- Keep nine bouts per weapon as the default entry rule. An unchecked-by-default "Allow fewer than 9 bouts per weapon" checkbox permits shorter matches without changing their actual scores.
+- Continue requiring whole-number scores from 0 to 9, no more than nine total bouts per weapon, and at least one bout across the match. Enter 0-0 for unfenced weapons rather than leaving required fields blank.
+- Reset exception mode after a successful save, Clear match, or Cancel editing. Enable it automatically when editing an existing short match; failed saves preserve it for retry.
+- Display actual counts in exception mode rather than misleading "bouts remaining" prompts.
+- Squad ties remain excluded from SPI; no half-credit or calculation changes. Regression checks cover 2-2 versus 0-0 handling in both TypeScript and the live database using rollback-only fixtures.
+
 ## 2026-10-21 Committee Ballot Visibility
 
 - Active committee voters can view other members' submitted ballots while voting is open as well as after closing.
