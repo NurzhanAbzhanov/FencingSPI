@@ -59,18 +59,20 @@ describe("StandingsPage", () => {
         await userEvent.click(screen.getByRole('button', { name: label }));
         expect(screen.getAllByRole('row')[1]).toHaveTextContent(second);
     });
-    it.each([false, true])('sorts displayed ranks ascending then descending (preseason: %s)', async (preseason) => {
+    it.each([false, true])('keeps Rank as a plain heading and sorts through SPI (preseason: %s)', async (preseason) => {
         render(<StandingsPage programs={[...programs, { ...programs[0], id: 2, name: 'Other University' }]}
             standings={preseason ? [] : [standings[0], { ...standings[0], teamId: 2, spi: 110 }]}
             season="2026-27" onSeasonChange={() => undefined} pollResults={[
                 { definitionId: 'poll', teamId: 1, month: 'October', gender: 'Men', weapon: 'Team', scope: 'Overall', rank: 2, points: 100 },
                 { definitionId: 'poll', teamId: 2, month: 'October', gender: 'Men', weapon: 'Team', scope: 'Overall', rank: 1, points: 150 },
             ]} />);
-        await userEvent.click(screen.getByRole('button', { name: 'Rank' }));
-        expect(screen.getByRole('columnheader', { name: 'Rank' })).toHaveAttribute('aria-sort', 'ascending');
+        expect(screen.queryByRole('button', { name: 'Rank' })).not.toBeInTheDocument();
+        expect(screen.getByRole('columnheader', { name: 'Rank' })).not.toHaveAttribute('aria-sort');
         expect(screen.getAllByRole('row')[1]).toHaveTextContent('Other University');
-        await userEvent.click(screen.getByRole('button', { name: 'Rank' }));
+        await userEvent.click(screen.getByRole('button', { name: 'SPI' }));
         expect(screen.getAllByRole('row')[1]).toHaveTextContent('Test University');
+        await userEvent.click(screen.getByRole('button', { name: 'SPI' }));
+        expect(screen.getAllByRole('row')[1]).toHaveTextContent('Other University');
     });
     it('shows full match records independently of PR eligibility and switches by squad', async () => {
         const matches=[{id:1,date:'2026-11-01',gender:'Men' as const,leftTeamId:1,rightTeamId:2,

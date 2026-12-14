@@ -21,7 +21,7 @@ type Props = {
     onSeasonChange: (season: string) => void;
 };
 
-type SortKey = "rank" | "school" | "division" | "conference" | "region" | "spi" | "record" | `poll:${string}`;
+type SortKey = "school" | "division" | "conference" | "region" | "spi" | "record" | `poll:${string}`;
 type Sort = { key: SortKey; direction: "asc" | "desc" };
 type DisplayStanding = Omit<Standing, 'spi'> & { spi: number | null };
 
@@ -82,13 +82,12 @@ export default function StandingsPage({ initialWeapon = "Team", programs, standi
                 if (br === null && ar !== null) return -1;
                 return (sort.direction === 'asc' ? (ar ?? 0) - (br ?? 0) : (br ?? 0) - (ar ?? 0)) || a.program.name.localeCompare(b.program.name);
             }
-            if (preseason && (sort.key === 'spi' || sort.key === 'rank')) {
+            if (preseason && sort.key === 'spi') {
                 const ar = pollRank(a.program.id), br = pollRank(b.program.id);
                 if (ar === null && br !== null) return 1;
                 if (br === null && ar !== null) return -1;
                 if (ar !== null && br !== null && ar !== br) {
-                    const bestFirst = sort.key === 'rank' ? sort.direction === 'asc' : sort.direction === 'desc';
-                    return bestFirst ? ar - br : br - ar;
+                    return sort.direction === 'desc' ? ar - br : br - ar;
                 }
                 return a.program.name.localeCompare(b.program.name);
             }
@@ -171,12 +170,12 @@ export default function StandingsPage({ initialWeapon = "Team", programs, standi
             <div className="platform-table-wrap">
                 <table className="platform-table standings-table" style={{ tableLayout: "fixed" }}>
                     <thead><tr>
-                        <SortHeader label="Rank" sortKey="rank" sort={sort} onSort={handleSort} align="center" width="50px" />
+                        <th className="standings-col-rank" style={{ textAlign: 'center', width: '50px' }}>Rank</th>
                         <SortHeader label="School" sortKey="school" sort={sort} onSort={handleSort} align="left" width="260px" />
-                        <SortHeader label="Division" sortKey="division" sort={sort} onSort={handleSort} align="center" width="65px" />
+                        <SortHeader label="Division" sortKey="division" sort={sort} onSort={handleSort} align="center" width="105px" />
                         <SortHeader label="Conference" sortKey="conference" sort={sort} onSort={handleSort} align="left" width="120px" />
                         <SortHeader label="Region" sortKey="region" sort={sort} onSort={handleSort} align="left" width="140px" />
-                        {periods.map((month) => <SortHeader key={month} label={`${historicalPeriods.includes(month) ? month : month.slice(0, 3)} poll`} sortKey={`poll:${month}`} sort={sort} onSort={handleSort} align="center" width="65px" />)}
+                        {periods.map((month) => <SortHeader key={month} label={`${historicalPeriods.includes(month) ? month : month.slice(0, 3)} poll`} sortKey={`poll:${month}`} sort={sort} onSort={handleSort} align="center" width={historicalPeriods.includes(month) ? '145px' : '105px'} />)}
                         <SortHeader label="SPI" sortKey="spi" sort={sort} onSort={handleSort} align="right" width="85px" />
                         <SortHeader label="W-L" sortKey="record" sort={sort} onSort={handleSort} align="center" width="75px" />
                         <th className="standings-col-results" style={{ textAlign: "center", width: "70px" }}>Results</th>
@@ -243,7 +242,7 @@ function SortHeader({ label, sortKey, sort, onSort, align = "left", width }: { l
 }
 
 function compareRows(a: { standing: DisplayStanding; program: Program }, b: { standing: DisplayStanding; program: Program }, sort: Sort) {
-    if (sort.key === 'spi' || sort.key === 'rank') {
+    if (sort.key === 'spi') {
         if (a.standing.spi === null && b.standing.spi !== null) return 1;
         if (b.standing.spi === null && a.standing.spi !== null) return -1;
     }
@@ -257,7 +256,6 @@ function compareRows(a: { standing: DisplayStanding; program: Program }, b: { st
 function valueForSort(row: { standing: DisplayStanding; program: Program }, key: SortKey): string | number {
     if (key === 'record') return 0;
     if (key === "spi") return row.standing.spi ?? 0;
-    if (key === "rank") return -(row.standing.spi ?? 0);
     if (key === "school") return row.program.name;
     if (key === "conference") return row.program.conferences.join(", ");
     if (key === 'division' || key === 'region') return row.program[key];

@@ -10,6 +10,11 @@ For every completed update:
 
 Do not report a deployment as complete when authentication or deployment verification is blocked.
 
+## WordPress 1.7.4 Standings Headings
+
+- Keep Rank as a plain heading; SPI remains the control for sorting by performance.
+- Keep all column headings on one line and allow embedded column widths to accommodate their labels. Narrow screens can scroll the table without overlapping headings.
+
 ## WordPress 1.7.3 Standings Sorting
 
 - Make every SPI data column sortable, including current and historical poll columns. Results remains a View action.
