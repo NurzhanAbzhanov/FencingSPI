@@ -21,6 +21,57 @@ const standings: Standing[] = [
 ];
 
 describe("StandingsPage", () => {
+    it.each(['October', 'November', 'December', 'January', 'Preseason', 'Midseason', 'End-season'])('sorts %s poll numerically in both directions with unranked schools last', async (month) => {
+        const user = userEvent.setup();
+        render(<StandingsPage programs={[
+            ...programs,
+            { ...programs[0], id: 2, name: 'Other University' },
+            { ...programs[0], id: 3, name: 'Unranked University' },
+        ]} standings={[
+            standings[0], { ...standings[0], teamId: 2, spi: 110 }, { ...standings[0], teamId: 3, spi: 120 },
+        ]} season={month.endsWith('season') ? '2025-26' : '2026-27'} onSeasonChange={() => undefined}
+            pollResults={[
+                { definitionId: 'poll', teamId: 1, month, gender: 'Men', weapon: 'Team', scope: 'Overall', rank: 2, points: 100 },
+                { definitionId: 'poll', teamId: 2, month, gender: 'Men', weapon: 'Team', scope: 'Overall', rank: 10, points: 50 },
+            ]} />);
+        const label = `${month.endsWith('season') ? month : month.slice(0, 3)} poll`;
+        await user.click(screen.getByRole('button', { name: label }));
+        expect(screen.getAllByRole('row').slice(1).map(row => row.querySelector('.school-cell > div > :last-child')?.textContent))
+            .toEqual(['Test University', 'Other University', 'Unranked University']);
+        expect(screen.getByRole('columnheader', { name: label })).toHaveAttribute('aria-sort', 'ascending');
+        await user.click(screen.getByRole('button', { name: label }));
+        expect(screen.getAllByRole('row').slice(1).map(row => row.querySelector('.school-cell > div > :last-child')?.textContent))
+            .toEqual(['Other University', 'Test University', 'Unranked University']);
+        expect(screen.getByRole('columnheader', { name: label })).toHaveAttribute('aria-sort', 'descending');
+        expect(screen.getByText('Test University').closest('tr')?.querySelector('.rank-cell')).toHaveTextContent('3');
+    });
+    it.each(['School', 'Division', 'Conference', 'Region', 'SPI'])('sorts %s in both directions', async (label) => {
+        render(<StandingsPage programs={[
+            { ...programs[0], division: '3' },
+            { ...programs[0], id: 2, name: 'Alpha University', division: '1', conferences: ['Alpha Conference'], region: 'Alpha Region' },
+        ]} standings={[standings[0], { ...standings[0], teamId: 2, spi: 110 }]}
+            season="2025-26" onSeasonChange={() => undefined} pollResults={[]} />);
+        // SPI is already descending by default; clicking reverses it.
+        const first = label === 'SPI' ? 'Test University' : 'Alpha University';
+        const second = label === 'SPI' ? 'Alpha University' : 'Test University';
+        await userEvent.click(screen.getByRole('button', { name: label }));
+        expect(screen.getAllByRole('row')[1]).toHaveTextContent(first);
+        await userEvent.click(screen.getByRole('button', { name: label }));
+        expect(screen.getAllByRole('row')[1]).toHaveTextContent(second);
+    });
+    it.each([false, true])('sorts displayed ranks ascending then descending (preseason: %s)', async (preseason) => {
+        render(<StandingsPage programs={[...programs, { ...programs[0], id: 2, name: 'Other University' }]}
+            standings={preseason ? [] : [standings[0], { ...standings[0], teamId: 2, spi: 110 }]}
+            season="2026-27" onSeasonChange={() => undefined} pollResults={[
+                { definitionId: 'poll', teamId: 1, month: 'October', gender: 'Men', weapon: 'Team', scope: 'Overall', rank: 2, points: 100 },
+                { definitionId: 'poll', teamId: 2, month: 'October', gender: 'Men', weapon: 'Team', scope: 'Overall', rank: 1, points: 150 },
+            ]} />);
+        await userEvent.click(screen.getByRole('button', { name: 'Rank' }));
+        expect(screen.getByRole('columnheader', { name: 'Rank' })).toHaveAttribute('aria-sort', 'ascending');
+        expect(screen.getAllByRole('row')[1]).toHaveTextContent('Other University');
+        await userEvent.click(screen.getByRole('button', { name: 'Rank' }));
+        expect(screen.getAllByRole('row')[1]).toHaveTextContent('Test University');
+    });
     it('shows full match records independently of PR eligibility and switches by squad', async () => {
         const matches=[{id:1,date:'2026-11-01',gender:'Men' as const,leftTeamId:1,rightTeamId:2,
             leftEpee:6,rightEpee:3,leftFoil:2,rightFoil:7,leftSabre:8,rightSabre:1,host:'Test'}];

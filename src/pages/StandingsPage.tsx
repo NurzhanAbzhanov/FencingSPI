@@ -1,4 +1,4 @@
-import { Download, List } from "lucide-react";
+import { ArrowUpDown, Download, List } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import SchoolLogo from "../components/SchoolLogo";
 import { teamProfileUrl } from "../lib/teamProfile";
@@ -21,7 +21,7 @@ type Props = {
     onSeasonChange: (season: string) => void;
 };
 
-type SortKey = "rank" | "school" | "division" | "conference" | "region" | "spi" | "record";
+type SortKey = "rank" | "school" | "division" | "conference" | "region" | "spi" | "record" | `poll:${string}`;
 type Sort = { key: SortKey; direction: "asc" | "desc" };
 type DisplayStanding = Omit<Standing, 'spi'> & { spi: number | null };
 
@@ -49,7 +49,6 @@ export default function StandingsPage({ initialWeapon = "Team", programs, standi
         : historicalPeriods;
     const sources = [...new Set(selectedPolls.map((row) => row.sourceUrl).filter((url): url is string => Boolean(url)))];
     const latestPollPeriod = [...periods].reverse().find((period) => selectedPolls.some((row) => row.month === period));
-    const pollRank = (teamId: number) => selectedPolls.find((row) => row.teamId === teamId && row.month === latestPollPeriod)?.rank ?? null;
 
     function pollCell(teamId: number, period: string) {
         const result = selectedPolls.find((row) => row.teamId === teamId && row.month === period);
@@ -58,7 +57,8 @@ export default function StandingsPage({ initialWeapon = "Team", programs, standi
         return <span title={result.points == null ? "Points not published" : `${result.points} points`}>{tied ? "T" : ""}{result.rank}</span>;
     }
 
-    const rows = useMemo(() => {
+    const rows = (() => {
+        const pollRank = (teamId: number) => selectedPolls.find((row) => row.teamId === teamId && row.month === latestPollPeriod)?.rank ?? null;
         const displayStandings: DisplayStanding[] = preseason || coverageTracked ? programs.map((program) =>
             standings.find((row) => row.teamId === program.id && row.weapon === selection) ?? {
                 teamId: program.id, teamName: program.name, gender: program.gender, weapon: selection, spi: null,
@@ -74,11 +74,22 @@ export default function StandingsPage({ initialWeapon = "Team", programs, standi
                 (conference === "All" || program.conferences.includes(conference))
             );
         joined.sort((a, b) => {
+            if (sort.key.startsWith('poll:')) {
+                const period = sort.key.slice(5);
+                const ar = selectedPolls.find(row => row.teamId === a.program.id && row.month === period)?.rank ?? null;
+                const br = selectedPolls.find(row => row.teamId === b.program.id && row.month === period)?.rank ?? null;
+                if (ar === null && br !== null) return 1;
+                if (br === null && ar !== null) return -1;
+                return (sort.direction === 'asc' ? (ar ?? 0) - (br ?? 0) : (br ?? 0) - (ar ?? 0)) || a.program.name.localeCompare(b.program.name);
+            }
             if (preseason && (sort.key === 'spi' || sort.key === 'rank')) {
                 const ar = pollRank(a.program.id), br = pollRank(b.program.id);
                 if (ar === null && br !== null) return 1;
                 if (br === null && ar !== null) return -1;
-                if (ar !== null && br !== null && ar !== br) return sort.direction === 'desc' ? ar - br : br - ar;
+                if (ar !== null && br !== null && ar !== br) {
+                    const bestFirst = sort.key === 'rank' ? sort.direction === 'asc' : sort.direction === 'desc';
+                    return bestFirst ? ar - br : br - ar;
+                }
                 return a.program.name.localeCompare(b.program.name);
             }
             if (sort.key === 'record') {
@@ -95,7 +106,7 @@ export default function StandingsPage({ initialWeapon = "Team", programs, standi
             .map((row,index) => [row.program.id,index+1]));
         return joined.map((row) => ({ ...row, rank: preseason ? pollRank(row.program.id) :
             calculatedRanks.get(row.program.id) ?? null }));
-    }, [conference, division, gender, programs, region, selection, sort, standings, preseason, pollResults, coverageTracked, records]);
+    })();
 
     const regions = unique([...programs.map((program) => program.region), ...(region === "All" ? [] : [region])]);
     const conferences = unique([...programs.flatMap((program) => program.conferences), ...(conference === "All" ? [] : [conference])]);
@@ -105,7 +116,7 @@ export default function StandingsPage({ initialWeapon = "Team", programs, standi
             if (current.key === key) {
                 return { key, direction: current.direction === "asc" ? "desc" : "asc" };
             }
-            const initial = ["spi", "rank", "record"].includes(key) ? "desc" : "asc";
+            const initial = ["spi", "record"].includes(key) ? "desc" : "asc";
             return { key, direction: initial };
         });
     }
@@ -165,7 +176,7 @@ export default function StandingsPage({ initialWeapon = "Team", programs, standi
                         <SortHeader label="Division" sortKey="division" sort={sort} onSort={handleSort} align="center" width="65px" />
                         <SortHeader label="Conference" sortKey="conference" sort={sort} onSort={handleSort} align="left" width="120px" />
                         <SortHeader label="Region" sortKey="region" sort={sort} onSort={handleSort} align="left" width="140px" />
-                        {periods.map((month) => <th className="poll-column" key={month} style={{ width: "65px", textAlign: "center", whiteSpace: 'normal' }}>{historicalPeriods.includes(month) ? month : month.slice(0, 3)} poll</th>)}
+                        {periods.map((month) => <SortHeader key={month} label={`${historicalPeriods.includes(month) ? month : month.slice(0, 3)} poll`} sortKey={`poll:${month}`} sort={sort} onSort={handleSort} align="center" width="65px" />)}
                         <SortHeader label="SPI" sortKey="spi" sort={sort} onSort={handleSort} align="right" width="85px" />
                         <SortHeader label="W-L" sortKey="record" sort={sort} onSort={handleSort} align="center" width="75px" />
                         <th className="standings-col-results" style={{ textAlign: "center", width: "70px" }}>Results</th>
@@ -217,16 +228,16 @@ function Filter({ label, value, onChange, options }: { label: string; value: str
 function SortHeader({ label, sortKey, sort, onSort, align = "left", width }: { label: string; sortKey: SortKey; sort: Sort; onSort: (key: SortKey) => void; align?: "left" | "center" | "right"; width?: string }) {
     const isActive = sort.key === sortKey;
     const justify = align === "center" ? "center" : align === "right" ? "flex-end" : "flex-start";
-    return <th className={`standings-col-${sortKey}`} style={{ width, textAlign: align }}>
+    return <th className={sortKey.startsWith('poll:') ? 'poll-column' : `standings-col-${sortKey}`} style={{ width, textAlign: align }} aria-sort={isActive ? sort.direction === 'asc' ? 'ascending' : 'descending' : 'none'}>
         <button 
             className="table-sort" 
             style={{ justifyContent: justify }}
             type="button" 
-            title={sortKey === 'record' ? 'Wins, then fewer losses' : undefined}
+            title={sortKey === 'record' ? 'Wins, then fewer losses' : `Sort by ${label}`}
             onClick={() => onSort(sortKey)}
         >
             {label}
-            {isActive && <span className="sort-arrow">{sort.direction === "asc" ? "▲" : "▼"}</span>}
+            {isActive ? <span className="sort-arrow" aria-hidden="true">{sort.direction === "asc" ? "▲" : "▼"}</span> : <ArrowUpDown size={12} aria-hidden="true" style={{ flexShrink: 0 }} />}
         </button>
     </th>;
 }
@@ -245,10 +256,12 @@ function compareRows(a: { standing: DisplayStanding; program: Program }, b: { st
 
 function valueForSort(row: { standing: DisplayStanding; program: Program }, key: SortKey): string | number {
     if (key === 'record') return 0;
-    if (key === "spi" || key === "rank") return row.standing.spi ?? 0;
+    if (key === "spi") return row.standing.spi ?? 0;
+    if (key === "rank") return -(row.standing.spi ?? 0);
     if (key === "school") return row.program.name;
     if (key === "conference") return row.program.conferences.join(", ");
-    return row.program[key];
+    if (key === 'division' || key === 'region') return row.program[key];
+    return 0;
 }
 
 function unique(values: string[]) { return [...new Set(values)].sort(); }

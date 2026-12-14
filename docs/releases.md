@@ -10,6 +10,13 @@ For every completed update:
 
 Do not report a deployment as complete when authentication or deployment verification is blocked.
 
+## WordPress 1.7.3 Standings Sorting
+
+- Make every SPI data column sortable, including current and historical poll columns. Results remains a View action.
+- Add visible sort controls and accessible direction indicators. Poll places sort numerically, with unranked schools last in both directions.
+- Correct Rank sorting to start at first place and toggle to last place, including preseason poll ranks. Displayed ranks remain independent of other column sorting.
+- Preserve filters and sorting across season changes and keep CSV downloads in the selected order.
+
 ## WordPress 1.7.2 Standings Coverage Display
 
 - Remove the Results counted column and give school names, conferences, and regions more room in the embedded table.
