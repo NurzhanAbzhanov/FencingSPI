@@ -156,7 +156,7 @@ export default function StandingsPage({ initialWeapon = "Team", programs, standi
 
             <div className="data-summary"><strong>{rows.length}</strong> total {unitLabel}</div>
             {preseason && <p className="season-notice" role="status">{coverageTracked ? 'No eligible SPI results yet. Rankings reflect the latest published coaches poll where available.' : selectedPolls.length ? 'SPI and power ratings are not yet available. Rankings reflect the latest published coaches poll.' : 'Season not started'}</p>}
-            {coverageTracked && rows.some((row) => row.standing.isProvisional) && <p className="season-notice">Provisional SPI. Results without available power ratings for both opponents are excluded.</p>}
+            {coverageTracked && rows.some((row) => (row.standing.excludedResults ?? 0) > 0) && <p className="season-notice">Provisional SPI. Results without available power ratings for both opponents are excluded.</p>}
             <div className="platform-table-wrap">
                 <table className="platform-table standings-table" style={{ tableLayout: "fixed" }}>
                     <thead><tr>
@@ -168,7 +168,6 @@ export default function StandingsPage({ initialWeapon = "Team", programs, standi
                         {periods.map((month) => <th className="poll-column" key={month} style={{ width: "65px", textAlign: "center", whiteSpace: 'normal' }}>{historicalPeriods.includes(month) ? month : month.slice(0, 3)} poll</th>)}
                         <SortHeader label="SPI" sortKey="spi" sort={sort} onSort={handleSort} align="right" width="85px" />
                         <SortHeader label="W-L" sortKey="record" sort={sort} onSort={handleSort} align="center" width="75px" />
-                        {coverageTracked && <th className="standings-col-coverage" style={{ width: '100px', whiteSpace: 'normal' }}>Results counted</th>}
                         <th className="standings-col-results" style={{ textAlign: "center", width: "70px" }}>Results</th>
                     </tr></thead>
                     <tbody>{rows.length ? rows.map(({ rank, standing, program }) => (
@@ -192,16 +191,15 @@ export default function StandingsPage({ initialWeapon = "Team", programs, standi
                                     {pollCell(program.id, month)}
                                 </td>
                             ))}
-                            <td className="numeric spi-cell" style={{ textAlign: "right" }}>{formatNumber(standing.spi)}{standing.spi !== null && standing.isProvisional && <small style={{ display: 'block' }}>Provisional</small>}</td>
+                            <td className="numeric spi-cell" style={{ textAlign: "right" }}>{formatNumber(standing.spi)}{standing.spi !== null && (standing.excludedResults ?? 0) > 0 && <small style={{ display: 'block' }}>Provisional</small>}</td>
                             <td className="numeric" style={{ textAlign: 'center' }} title={recordTitle(records.get(program.id))}>{formatWinLossRecord(records.get(program.id))}</td>
-                            {coverageTracked && <td title={`${standing.excludedResults ?? 0} results excluded`}>{standing.includedResults ?? 0} / {(standing.includedResults ?? 0)+(standing.excludedResults ?? 0)}</td>}
                             <td style={{ textAlign: "center" }}>
                                 <a className="icon-text-link" href={`#/schools/${program.id}/results?season=${season}`}>
                                     <List size={15} /> View
                                 </a>
                             </td>
                         </tr>
-                    )) : <tr><td className="empty-table" colSpan={8 + periods.length + (coverageTracked ? 1 : 0)} role="status">{loading ? "Loading season data" : loadError ? "Season data unavailable. Try another season or refresh the page." : preseason ? "SPI will be available after competition results are entered." : "No standings are loaded for this selection."}</td></tr>}</tbody>
+                    )) : <tr><td className="empty-table" colSpan={8 + periods.length} role="status">{loading ? "Loading season data" : loadError ? "Season data unavailable. Try another season or refresh the page." : preseason ? "SPI will be available after competition results are entered." : "No standings are loaded for this selection."}</td></tr>}</tbody>
                 </table>
             </div>
             {sources.length > 0 && <div className="poll-sources" aria-label="Published poll sources">Published polls: {sources.map((url, index) => <a href={url} key={url} target="_blank" rel="noreferrer">Source {index + 1}</a>)}</div>}

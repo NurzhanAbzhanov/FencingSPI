@@ -10,6 +10,12 @@ For every completed update:
 
 Do not report a deployment as complete when authentication or deployment verification is blocked.
 
+## WordPress 1.7.2 Standings Coverage Display
+
+- Remove the Results counted column and give school names, conferences, and regions more room in the embedded table.
+- Show provisional notices and SPI labels only when the displayed selection has excluded results, not from a stale provisional flag.
+- Preserve SPI calculations, coverage tracking, and detailed coverage fields in CSV downloads.
+
 ## WordPress 1.7.0 Calendar
 
 - Add public Calendar navigation and an independent calendar route that does not depend on standings availability.

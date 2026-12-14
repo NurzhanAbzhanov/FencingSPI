@@ -42,13 +42,26 @@ describe("StandingsPage", () => {
                 { ...standings[0], spi: 50, coverageTracked: true, includedResults: 1, excludedResults: 1, isProvisional: true },
                 { ...standings[0], teamId: 2, spi: null, coverageTracked: true, includedResults: 0, excludedResults: 1, isProvisional: true },
             ]} />);
-        expect(screen.getByRole('columnheader', { name: 'Results counted' })).toBeInTheDocument();
+        expect(screen.queryByRole('columnheader', { name: 'Results counted' })).not.toBeInTheDocument();
+        expect(screen.getByText('Provisional SPI. Results without available power ratings for both opponents are excluded.')).toBeInTheDocument();
         const known = screen.getByText('Test University').closest('tr')!;
         expect(within(known).getByText('Provisional')).toBeInTheDocument();
-        expect(within(known).getByTitle('1 results excluded')).toHaveTextContent('1 / 2');
         const unknown = screen.getByText('Unrated School').closest('tr')!;
         expect(unknown.querySelector('.spi-cell')).toHaveTextContent('—');
         expect(unknown.querySelector('.rank-cell')).toHaveTextContent('—');
+    });
+    it('only warns for excluded results in the selected view, not stale provisional flags', async () => {
+        render(<StandingsPage programs={programs} season="2026-27" pollResults={[]} onSeasonChange={() => undefined}
+            standings={[
+                { ...standings[0], coverageTracked: true, includedResults: 5, excludedResults: 0, isProvisional: true },
+                { ...standings[1], coverageTracked: true, includedResults: 4, excludedResults: 1, isProvisional: true },
+            ]} />);
+        expect(screen.queryByText(/Provisional SPI\./)).not.toBeInTheDocument();
+        expect(screen.queryByText('Provisional')).not.toBeInTheDocument();
+        expect(screen.queryByRole('columnheader', { name: 'Results counted' })).not.toBeInTheDocument();
+        await userEvent.selectOptions(screen.getByLabelText('Team/Squad'), 'Foil');
+        expect(screen.getByText(/Provisional SPI\./)).toBeInTheDocument();
+        expect(screen.getByText('Provisional')).toBeInTheDocument();
     });
     it("shows schools and published October ranks without inventing preseason SPI", () => {
         render(<StandingsPage programs={programs} standings={[]} season="2026-27" onSeasonChange={() => undefined}
