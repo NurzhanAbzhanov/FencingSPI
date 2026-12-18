@@ -10,6 +10,12 @@ For every completed update:
 
 Do not report a deployment as complete when authentication or deployment verification is blocked.
 
+## WordPress 1.7.6 Submitted Ballot Actions
+
+- Give submitted ballots a distinct Edit button and a confirmed Delete ballot action.
+- Allow panelists to delete only their own submitted ballots while voting is open. Removing an Overall ballot also removes its dependent Division III ballot, as disclosed in the confirmation.
+- Apply the ballot deletion migration before releasing the web and WordPress bundles.
+
 ## WordPress 1.7.5 Open Poll Revisions
 
 - Panelists can revise and resubmit their own complete ballots before voting closes.

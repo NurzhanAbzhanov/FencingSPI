@@ -1,3 +1,4 @@
+import { Pencil } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { loadPollDashboard } from '../../lib/pollRepository'
 import type { PollDashboard } from '../../types/polls'
@@ -157,6 +158,21 @@ export default function PollDashboardPage({ user: _user }: { user?: any } = {}) 
               )
             }
 
+            if (done) return (
+              <div key={cat.slug} data-testid="poll-category" className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5">
+                <span className="text-sm text-gray-800">{cat.label}</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-medium text-green-800">Submitted</span>
+                  {period?.effectivelyOpen && (
+                    <a href={`#/polls/vote/${cat.slug}`} title={`Edit ${cat.label}`}
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-green-700 px-3 text-sm font-semibold text-white hover:bg-green-800">
+                      <Pencil size={14} aria-hidden="true" /> Edit
+                    </a>
+                  )}
+                </div>
+              </div>
+            )
+
             return (
               <a
                 key={cat.slug}
@@ -165,15 +181,9 @@ export default function PollDashboardPage({ user: _user }: { user?: any } = {}) 
                 className="flex items-center justify-between px-5 py-3.5 hover:bg-gray-50 transition-colors group"
               >
                 <span className="text-sm text-gray-800 group-hover:text-gray-900">{cat.label}</span>
-                {done ? (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                    ✓ Submitted · Edit
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-500">
-                    {cat.ballotStatus === 'draft' ? 'Continue draft' : 'Not started'}
-                  </span>
-                )}
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-500">
+                  {cat.ballotStatus === 'draft' ? 'Continue draft' : 'Not started'}
+                </span>
               </a>
             )
           })}

@@ -1,6 +1,6 @@
-import { Lock } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
-import { loadPollBallot, savePollBallot } from '../../lib/pollRepository'
+import { Lock, Trash2 } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { deletePollVote, loadPollBallot, savePollBallot } from '../../lib/pollRepository'
 import { validateBallotTeamIds } from '../../lib/pollDomain'
 import type { PollBallotView, PollCategorySlug } from '../../types/polls'
 import type { PlatformUser } from '../../types/platform'
@@ -15,6 +15,9 @@ export default function PollBallotPage({ slug, user }: { slug: PollCategorySlug;
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [isReviewOpen, setIsReviewOpen] = useState(false)
+  const deleteDialog = useRef<HTMLDialogElement>(null)
+  const [deleteError, setDeleteError] = useState('')
+  const [deleting, setDeleting] = useState(false)
 
   type SortKey = 'team' | 'currentSpi' | 'lastSeasonSpi' | 'powerRating'
   type SortDirection = 'asc' | 'desc'
@@ -141,6 +144,20 @@ export default function PollBallotPage({ slug, user }: { slug: PollCategorySlug;
     }
   }
 
+  async function handleDelete() {
+    if (!view?.submittedVoteId || deleting) return
+    setDeleting(true)
+    setDeleteError('')
+    try {
+      await deletePollVote(view.submittedVoteId)
+      deleteDialog.current?.close()
+      window.location.hash = '#/polls'
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Could not delete this ballot.')
+      setDeleting(false)
+    }
+  }
+
   if (error) {
     return (
       <div className="min-h-[50vh] bg-gray-50 flex items-center justify-center p-4">
@@ -242,11 +259,17 @@ export default function PollBallotPage({ slug, user }: { slug: PollCategorySlug;
 
         {/* Info Banner if already submitted */}
         {view.submitted && (
-          <div className="mb-3 flex items-center gap-2 px-3.5 py-2 rounded-lg bg-blue-50 border border-blue-200 text-xs text-blue-800">
+          <div className="mb-3 flex flex-wrap items-center gap-2 px-3.5 py-2 rounded-lg bg-blue-50 border border-blue-200 text-xs text-blue-800">
             <svg className="w-4 h-4 text-blue-600 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
             </svg>
             <span>You have already submitted this ballot. Make your changes and resubmit to update it.</span>
+            {view.submittedVoteId && (
+              <button type="button" disabled={submitting || deleting} className="ml-auto inline-flex min-h-9 items-center gap-1.5 rounded-md border border-red-300 bg-white px-3 font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                onClick={() => { setDeleteError(''); deleteDialog.current?.showModal() }}>
+                <Trash2 size={14} aria-hidden="true" /> Delete ballot
+              </button>
+            )}
           </div>
         )}
 
@@ -461,6 +484,26 @@ export default function PollBallotPage({ slug, user }: { slug: PollCategorySlug;
           </div>
         </div>
       </div>
+
+      {view.submittedVoteId && (
+        <dialog ref={deleteDialog} aria-labelledby="delete-ballot-title" className="m-auto w-[calc(100%-2rem)] max-w-md rounded-lg bg-white p-6 text-gray-900 shadow-lg backdrop:bg-black/40"
+          onCancel={(event) => { if (deleting) event.preventDefault() }}>
+          <h2 id="delete-ballot-title" className="text-base font-bold">Delete submitted ballot?</h2>
+          <p className="mt-2 text-sm">Your vote for {view.category.label} will be removed. You can submit a new ballot before voting closes.</p>
+          {view.category.weapon === 'Team' && view.category.scope === 'Overall' && (
+            <p className="mt-2 text-sm">This also deletes your linked Division III ballot, if you have one.</p>
+          )}
+          {deleteError && <p role="alert" className="mt-3 text-sm text-red-700">{deleteError}</p>}
+          <div className="mt-5 flex flex-wrap justify-end gap-2">
+            <button type="button" autoFocus disabled={deleting} onClick={() => deleteDialog.current?.close()}
+              className="min-h-9 rounded-md bg-gray-100 px-3 text-sm font-semibold">Cancel</button>
+            <button type="button" disabled={deleting} onClick={handleDelete}
+              className="min-h-9 rounded-md bg-red-700 px-3 text-sm font-semibold text-white disabled:opacity-50">
+              {deleting ? 'Deleting…' : 'Delete ballot'}
+            </button>
+          </div>
+        </dialog>
+      )}
 
       {/* Submission Confirmation Modal Dialog */}
       {isReviewOpen && (

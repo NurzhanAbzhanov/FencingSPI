@@ -406,6 +406,7 @@ export async function loadPollBallot(categorySlug: PollCategorySlug, userId: str
 
     let rankings: number[] = [];
     let submitted = false;
+    let submittedVoteId: string | undefined;
     let usesVotes = false;
 
     const ballotsTable = db.from('ballots');
@@ -427,6 +428,7 @@ export async function loadPollBallot(categorySlug: PollCategorySlug, userId: str
         const vote = await loadStoredVote(period.id, userId, category.slug);
         rankings = Array.isArray(vote?.rankings) ? vote.rankings.map(Number) : [];
         submitted = vote?.status === 'submitted';
+        if (submitted && vote?.id) submittedVoteId = String(vote.id);
     }
 
     let prerequisite: PollBallotView['prerequisite'] = 'ready';
@@ -469,9 +471,15 @@ export async function loadPollBallot(categorySlug: PollCategorySlug, userId: str
         candidates,
         rankings,
         submitted,
+        submittedVoteId,
         prerequisite,
         lockedTeamIds,
     };
+}
+
+export async function deletePollVote(voteId: string): Promise<void> {
+    const { error } = await client().rpc('delete_own_committee_vote', { target_vote: voteId });
+    if (error) throw new Error(error.message);
 }
 
 export async function savePollBallot(input: { definitionId: string; periodId?: string; teamIds: number[]; submit: boolean; userId?: string }): Promise<string> {

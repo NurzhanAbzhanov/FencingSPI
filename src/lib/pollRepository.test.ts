@@ -11,7 +11,7 @@ vi.mock("./supabase", () => ({
     supabase: { from: mocks.from, rpc: mocks.rpc, auth: { getUser: mocks.getUser } },
 }));
 
-import { loadPollBallot, loadPollDashboard, loadPollResults, savePollBallot } from "./pollRepository";
+import { deletePollVote, loadPollBallot, loadPollDashboard, loadPollResults, savePollBallot } from "./pollRepository";
 
 function query(data: unknown, error: unknown = null) {
     const result = Promise.resolve({ data, error });
@@ -70,7 +70,16 @@ describe("pollRepository", () => {
             return query([]);
         });
         expect((await loadPollDashboard("user-1")).categories[0].ballotStatus).toBe(vote ? "submitted" : "not_started");
-        expect(await loadPollBallot("men_team_overall", "user-1")).toMatchObject({ submitted: Boolean(vote), rankings: vote?.rankings ?? [] });
+        expect(await loadPollBallot("men_team_overall", "user-1")).toMatchObject({
+            submitted: Boolean(vote), submittedVoteId: vote?.id, rankings: vote?.rankings ?? [],
+        });
+    });
+
+    it("deletes by vote ID through the scoped RPC and preserves server errors", async () => {
+        mocks.rpc.mockResolvedValue({ error: { message: "This poll is not open" } });
+        await expect(deletePollVote("vote-1")).rejects.toThrow("This poll is not open");
+        expect(mocks.rpc).toHaveBeenCalledWith("delete_own_committee_vote", { target_vote: "vote-1" });
+        expect(mocks.from).not.toHaveBeenCalled();
     });
 
     it("uses the secure voting RPC and propagates write failures", async () => {

@@ -98,5 +98,24 @@ update public.poll_periods set status='open' where id='a3000000-0000-4000-8000-0
 set local role authenticated;
 select lives_ok($$select public.reset_committee_vote((select id from public.votes where voter_id='a1000000-0000-4000-8000-000000000002' and category='men_team_overall'))$$,'Admin can reset a test ballot');
 select is((select count(*)::integer from public.votes where voter_id='a1000000-0000-4000-8000-000000000002'),0,'Reset clears the dependent DIII ballot too');
+select set_config('request.jwt.claim.sub','a1000000-0000-4000-8000-000000000002',true);
+select lives_ok($$select public.save_committee_vote('a3000000-0000-4000-8000-000000000001','men_team_overall',array(select generate_series(910001,910015))::bigint[],true)$$,'Member submits a ballot to test deletion');
+select lives_ok($$select public.save_committee_vote('a3000000-0000-4000-8000-000000000001','men_team_diii',array(select generate_series(910001,910010))::bigint[],true)$$,'Member submits a linked DIII ballot');
+select set_config('request.jwt.claim.sub','a1000000-0000-4000-8000-000000000003',true);
+select throws_ok($$select public.delete_own_committee_vote((select id from public.votes where voter_id='a1000000-0000-4000-8000-000000000002' and category='men_team_overall'))$$,
+    'P0001','Submitted ballot not found','A panelist cannot delete another panelist''s ballot');
+select set_config('request.jwt.claim.sub','a1000000-0000-4000-8000-000000000002',true);
+reset role;
+update public.poll_periods set closes_at=now() where id='a3000000-0000-4000-8000-000000000001';
+set local role authenticated;
+select throws_ok($$select public.delete_own_committee_vote((select id from public.votes where voter_id=auth.uid() and category='men_team_overall'))$$,
+    'P0001','This poll is not open','An expired voting window prevents deletion');
+reset role;
+update public.poll_periods set closes_at=null where id='a3000000-0000-4000-8000-000000000001';
+set local role authenticated;
+select lives_ok($$select public.delete_own_committee_vote((select id from public.votes where voter_id=auth.uid() and category='men_team_overall'))$$,'Panelist deletes their own submitted Overall ballot');
+select is((select count(*)::integer from public.votes where voter_id=auth.uid()),0,'Overall and its linked DIII ballot are removed');
+select lives_ok($$select public.save_committee_vote('a3000000-0000-4000-8000-000000000001','men_team_overall',array(select generate_series(910001,910015))::bigint[],true)$$,'Panelist can submit a replacement before closing');
+select ok(not has_function_privilege('anon','public.delete_own_committee_vote(uuid)','EXECUTE'),'Anonymous visitors cannot call ballot deletion');
 select * from finish(true);
 rollback;

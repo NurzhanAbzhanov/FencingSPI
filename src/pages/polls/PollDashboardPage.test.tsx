@@ -8,6 +8,17 @@ vi.mock("../../lib/pollRepository", () => ({ loadPollDashboard: mocks.loadPollDa
 import PollDashboardPage from "./PollDashboardPage";
 
 describe("PollDashboardPage", () => {
+    it("shows a separate Edit action for a submitted ballot", async () => {
+        const category = POLL_CATEGORY_SPECS.find(item => item.slug === "men_team_overall")!;
+        mocks.loadPollDashboard.mockResolvedValue({
+            period: { id: "period-1", label: "December", status: "open", effectivelyOpen: true },
+            categories: [{ ...category, definitionId: category.slug, ballotStatus: "submitted" }],
+        });
+        render(<PollDashboardPage />);
+        expect(await screen.findByRole("link", { name: /^Edit$/ })).toHaveAttribute("href", "#/polls/vote/men_team_overall");
+        expect(screen.getByText("Submitted", { exact: true })).toBeInTheDocument();
+    });
+
     it("shows the ten supported ballots and respects non-voting access", async () => {
         mocks.loadPollDashboard.mockResolvedValue({
             period: { id: "period-1", label: "October (Preseason)", seasonSlug: "2025-26", status: "open", opensAt: null, closesAt: "2026-10-08T12:00:00Z", effectivelyOpen: true },

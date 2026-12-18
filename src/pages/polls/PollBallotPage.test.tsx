@@ -2,8 +2,8 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ loadPollBallot: vi.fn(), savePollBallot: vi.fn() }));
-vi.mock("../../lib/pollRepository", () => ({ loadPollBallot: mocks.loadPollBallot, savePollBallot: mocks.savePollBallot }));
+const mocks = vi.hoisted(() => ({ loadPollBallot: vi.fn(), savePollBallot: vi.fn(), deletePollVote: vi.fn() }));
+vi.mock("../../lib/pollRepository", () => ({ ...mocks }));
 
 import PollBallotPage from "./PollBallotPage";
 
@@ -11,6 +11,25 @@ const user = { id: "user-1", name: "Coach One", role: "coach" as const, canVote:
 const period = { id: "period-1", label: "November", seasonSlug: "2025-26", status: "open" as const, opensAt: null, closesAt: null, effectivelyOpen: true };
 
 describe("PollBallotPage", () => {
+    it("requires confirmation before deleting a submitted Overall ballot", async () => {
+        HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
+        HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); };
+        mocks.loadPollBallot.mockResolvedValue({ definitionId: "men_team_overall", submittedVoteId: "vote-1", period,
+            category: { label: "Men's Team Overall", weapon: "Team", scope: "Overall", rankLimit: 15 },
+            candidates: [], rankings: [1], submitted: true, prerequisite: "ready", lockedTeamIds: [] });
+        mocks.deletePollVote.mockResolvedValue(undefined);
+        render(<PollBallotPage slug="men_team_overall" user={user} />);
+        const event = userEvent.setup();
+        const trigger = await screen.findByRole("button", { name: "Delete ballot" });
+        await event.click(trigger);
+        expect(screen.getByRole("dialog", { name: "Delete submitted ballot?" })).toHaveTextContent("linked Division III ballot");
+        await event.click(screen.getByRole("button", { name: "Cancel" }));
+        expect(mocks.deletePollVote).not.toHaveBeenCalled();
+        await event.click(trigger);
+        await event.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete ballot" }));
+        expect(mocks.deletePollVote).toHaveBeenCalledWith("vote-1");
+    });
+
     it("blocks Team Division III until the overall ballot is submitted", async () => {
         mocks.loadPollBallot.mockResolvedValue({ definitionId: "d3", period, category: { slug: "men_team_diii", label: "Men's Team Division III", gender: "Men", weapon: "Team", scope: "DIII", rankLimit: 8, hidden: false }, candidates: [], rankings: [], submitted: false, prerequisite: "overall-required", lockedTeamIds: [] });
         render(<PollBallotPage slug="men_team_diii" user={user} />);

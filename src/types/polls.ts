@@ -79,6 +79,7 @@ export type PollCandidate = {
 
 export type PollBallotView = {
     definitionId: string;
+    submittedVoteId?: string;
     period: PollPeriodSummary;
     category: PollCategorySpec;
     candidates: PollCandidate[];
