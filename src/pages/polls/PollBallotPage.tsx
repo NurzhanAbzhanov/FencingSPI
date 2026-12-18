@@ -129,12 +129,14 @@ export default function PollBallotPage({ slug, user }: { slug: PollCategorySlug;
       const numericSlots = slots.map((s) => Number(s))
       await savePollBallot({
         definitionId: view.definitionId,
+        periodId: view.period.id,
         teamIds: numericSlots,
         submit: true,
       })
       window.location.hash = '#/polls'
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Failed to submit ballot.')
+      setMessage(err && typeof err === 'object' && 'message' in err && typeof err.message === 'string'
+        ? err.message : 'Failed to submit ballot.')
       setSubmitting(false)
     }
   }
@@ -156,6 +158,17 @@ export default function PollBallotPage({ slug, user }: { slug: PollCategorySlug;
     return (
       <div className="min-h-[50vh] bg-gray-50 flex items-center justify-center">
         <p className="text-sm text-gray-500">Loading…</p>
+      </div>
+    )
+  }
+
+  if (!view.period.effectivelyOpen) {
+    return (
+      <div className="min-h-[50vh] flex items-center justify-center p-4">
+        <div className="text-center">
+          <p role="status" className="mb-3">This poll is not open for voting.</p>
+          <a href="#/polls" className="text-sm font-medium text-green-700">Back to all ballots</a>
+        </div>
       </div>
     )
   }
@@ -459,6 +472,9 @@ export default function PollBallotPage({ slug, user }: { slug: PollCategorySlug;
           <div className="bg-white rounded-xl shadow-2xl border border-gray-200 p-6 max-w-md w-full">
             <h2 className="text-base font-bold text-gray-900 mb-1">Confirm your ballot</h2>
             <p className="text-xs text-gray-500 mb-4">{view.category.label}</p>
+            {view.submitted && view.category.weapon === 'Team' && view.category.scope === 'Overall' && (
+              <p className="mb-4 text-xs text-gray-700">Changing the required Division III order may send your Division III ballot back to draft for review.</p>
+            )}
 
             <ol className="divide-y divide-gray-100 max-h-72 overflow-y-auto mb-5 text-xs text-gray-800">
               {slots.map((id, idx) => (

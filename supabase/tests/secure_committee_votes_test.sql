@@ -46,10 +46,22 @@ select throws_ok($$select public.save_committee_vote('a3000000-0000-4000-8000-00
     'P0001','Submit the overall ballot first','DIII requires a submitted overall ballot');
 select lives_ok($$select public.save_committee_vote('a3000000-0000-4000-8000-000000000001','men_team_overall',array(select generate_series(910001,910015))::bigint[],true)$$,'Member submits a complete ballot');
 select throws_ok($$update public.votes set status='draft' where voter_id=auth.uid()$$,
-    'P0001','Submitted ballots are locked. Ask an administrator to reset it.','Direct API cannot unlock a submission');
+    'P0001','Resubmit the complete ballot to update your vote.','Direct API cannot withdraw a submission');
 select throws_ok($$select public.save_committee_vote('a3000000-0000-4000-8000-000000000001','men_team_diii',array(select generate_series(910001,910008))::bigint[],true)$$,
     'P0001','Ballot requires 10 ranked teams','DIII submissions require ten schools');
 select lives_ok($$select public.save_committee_vote('a3000000-0000-4000-8000-000000000001','men_team_diii',array(select generate_series(910001,910010))::bigint[],true)$$,'Ten-school DIII ballot preserves overall order');
+select lives_ok($$select public.save_committee_vote('a3000000-0000-4000-8000-000000000001','men_team_overall',
+    array(select generate_series(910001,910010))::bigint[] || array[910015,910014,910013,910012,910011]::bigint[],true)$$,
+    'An open submitted ballot can be revised');
+select is((select status from public.votes where voter_id=auth.uid() and category='men_team_diii'),'submitted','Unchanged DIII order keeps the linked vote submitted');
+select lives_ok($$select public.save_committee_vote('a3000000-0000-4000-8000-000000000001','men_team_overall',
+    array(select generate_series(910015,910001,-1))::bigint[],true)$$,'Member can revise the DIII order on Overall');
+select is((select status from public.votes where voter_id=auth.uid() and category='men_team_overall'),'submitted','The revised Overall vote stays submitted');
+select is((select status from public.votes where voter_id=auth.uid() and category='men_team_diii'),'draft','Changed DIII order requires review');
+select is((select rankings from public.votes where voter_id=auth.uid() and category='men_team_diii'),
+    to_jsonb(array(select generate_series(910010,910001,-1))), 'DIII draft reflects the new required order');
+select lives_ok($$select public.save_committee_vote('a3000000-0000-4000-8000-000000000001','men_team_diii',array(select generate_series(910010,910001,-1))::bigint[],true)$$,
+    'Member can resubmit the linked DIII ballot');
 select lives_ok($$update public.poll_periods set status='closed' where id='a3000000-0000-4000-8000-000000000001'$$,'Nonadmin schedule update is filtered by RLS');
 -- Updates blocked by RLS affect zero rows, rather than raising an exception.
 reset role;
@@ -66,6 +78,9 @@ set local role authenticated;
 select is((select count(*)::integer from public.votes where poll_id='a3000000-0000-4000-8000-000000000001'),3,'Committee sees submitted votes after closing and its own draft');
 select throws_ok($$select public.save_committee_vote('a3000000-0000-4000-8000-000000000001','men_team_overall',array[910003]::bigint[],false)$$,
     'P0001','This poll is not open','Cannot edit a draft after closing');
+select set_config('request.jwt.claim.sub','a1000000-0000-4000-8000-000000000002',true);
+select throws_ok($$select public.save_committee_vote('a3000000-0000-4000-8000-000000000001','men_team_overall',array(select generate_series(910001,910015))::bigint[],true)$$,
+    'P0001','This poll is not open','Cannot revise a submitted vote after closing');
 reset role;
 select set_config('request.jwt.claim.sub','a1000000-0000-4000-8000-000000000004',true);
 set local role authenticated;
@@ -83,5 +98,5 @@ update public.poll_periods set status='open' where id='a3000000-0000-4000-8000-0
 set local role authenticated;
 select lives_ok($$select public.reset_committee_vote((select id from public.votes where voter_id='a1000000-0000-4000-8000-000000000002' and category='men_team_overall'))$$,'Admin can reset a test ballot');
 select is((select count(*)::integer from public.votes where voter_id='a1000000-0000-4000-8000-000000000002'),0,'Reset clears the dependent DIII ballot too');
-select * from finish();
+select * from finish(true);
 rollback;

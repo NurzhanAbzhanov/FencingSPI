@@ -10,6 +10,12 @@ For every completed update:
 
 Do not report a deployment as complete when authentication or deployment verification is blocked.
 
+## WordPress 1.7.5 Open Poll Revisions
+
+- Panelists can revise and resubmit their own complete ballots before voting closes.
+- An Overall revision returns its linked Division III ballot to draft only if the existing ranking no longer follows the required order. Other valid choices are retained for review.
+- Closed polls and published results stay unchanged. Deploy the vote-revision database migration alongside the web and WordPress updates.
+
 ## WordPress 1.7.4 Standings Headings
 
 - Keep Rank as a plain heading; SPI remains the control for sorting by performance.

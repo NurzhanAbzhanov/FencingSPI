@@ -171,7 +171,7 @@ export default function PollDashboardPage({ user: _user }: { user?: any } = {}) 
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-500">
-                    Not started
+                    {cat.ballotStatus === 'draft' ? 'Continue draft' : 'Not started'}
                   </span>
                 )}
               </a>

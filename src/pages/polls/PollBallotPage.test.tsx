@@ -42,13 +42,13 @@ describe("PollBallotPage", () => {
         expect(screen.getByRole("button", { name: "Rank Alpha at position 1" })).toBeEnabled();
     });
 
-    it("quick-ranks a candidate and submits after review", async () => {
+    it.each([false, true])("quick-ranks and confirms a ballot (previously submitted: %s)", async (submitted) => {
         const category = { slug: "men_squad_epee_overall", label: "Men's Epee Overall", gender: "Men", weapon: "Epee", scope: "Overall", rankLimit: 2, hidden: false } as const;
         const candidates = [
             { programId: "p1", teamId: 1, teamName: "Alpha", logoUrl: null, division: 1, conference: "ACC", region: "East", currentSpi: 100, previousSpi: 95, spiRank: 1, powerRating: 90 },
             { programId: "p2", teamId: 2, teamName: "Beta", logoUrl: null, division: 3, conference: "CCFC", region: "West", currentSpi: 90, previousSpi: null, spiRank: 2, powerRating: 80 },
         ];
-        mocks.loadPollBallot.mockResolvedValue({ definitionId: "definition-1", period, category, candidates, rankings: [], submitted: false, prerequisite: "ready", lockedTeamIds: [] });
+        mocks.loadPollBallot.mockResolvedValue({ definitionId: "definition-1", period, category, candidates, rankings: submitted ? [2, 1] : [], submitted, prerequisite: "ready", lockedTeamIds: [] });
         mocks.savePollBallot.mockResolvedValue("ballot-1");
         const event = userEvent.setup();
         render(<PollBallotPage slug="men_squad_epee_overall" user={user} />);
@@ -60,11 +60,21 @@ describe("PollBallotPage", () => {
         expect(screen.getByRole("cell", { name: "90" })).toHaveClass("power-rating-cell");
         expect(screen.queryByRole("cell", { name: "90.0" })).not.toBeInTheDocument();
 
+        if (submitted) await event.click(screen.getByRole("button", { name: "Clear editable" }));
         await event.click(await screen.findByRole("button", { name: "Rank Alpha at position 1" }));
         await event.click(screen.getByRole("button", { name: "Rank Beta at position 2" }));
         await event.click(screen.getByRole("button", { name: "Review ballot" }));
         expect(screen.getByRole("dialog")).toHaveTextContent("Alpha");
-        await event.click(screen.getByRole("button", { name: "Confirm and submit" }));
-        expect(mocks.savePollBallot).toHaveBeenCalledWith({ definitionId: "definition-1", teamIds: [1, 2], submit: true });
+        await event.click(screen.getByRole("button", { name: submitted ? "Confirm and update" : "Confirm and submit" }));
+        expect(mocks.savePollBallot).toHaveBeenCalledWith({ definitionId: "definition-1", periodId: "period-1", teamIds: [1, 2], submit: true });
+    });
+
+    it("does not offer editing when voting has ended", async () => {
+        mocks.loadPollBallot.mockResolvedValue({ definitionId: "definition-1", period: { ...period, effectivelyOpen: false },
+            category: { label: "Men's Epee Overall", rankLimit: 15 }, candidates: [], rankings: [1], submitted: true,
+            prerequisite: "ready", lockedTeamIds: [] });
+        render(<PollBallotPage slug="men_squad_epee_overall" user={user} />);
+        expect(await screen.findByText("This poll is not open for voting.")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Review ballot" })).not.toBeInTheDocument();
     });
 });

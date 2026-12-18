@@ -90,6 +90,36 @@ describe("pollRepository", () => {
         expect(localStorage.length).toBe(0);
     });
 
+    it.each([
+        { open: true, submit: true, error: null },
+        { open: false, submit: true, error: "This poll is not open." },
+        { open: true, submit: false, error: "Resubmit the complete ballot to update your vote." },
+    ])("handles a submitted ballot revision: %j", async ({ open, submit, error }) => {
+        const category = "men_team_overall";
+        const teamIds = Array.from({ length: 15 }, (_, index) => index + 1);
+        mocks.rpc.mockResolvedValue({ data: "vote-1", error: null });
+        mocks.from.mockImplementation((table: string) => {
+            if (table === "ballot_definitions") return query([{ id: category, period_id: "period-1", slug: category,
+                poll_periods: { id: "period-1", label: "December", status: "open",
+                    closes_at: open ? null : "2000-01-01T00:00:00Z", seasons: { slug: "2026-27" } } }]);
+            if (table === "programs") return query(teamIds.map(id => ({ id: `p${id}`, legacy_team_id: id, schools: { name: `Team ${id}` } })));
+            if (table === "ballots") return query(null, { code: "PGRST205", message: "Could not find public.ballots" });
+            if (table === "votes") return query({ id: "vote-1", category, status: "submitted", rankings: teamIds });
+            return query([]);
+        });
+        const revised = [...teamIds].reverse();
+        const save = savePollBallot({ definitionId: category, teamIds: revised, submit });
+        if (error) {
+            await expect(save).rejects.toThrow(error);
+            expect(mocks.rpc).not.toHaveBeenCalled();
+        } else {
+            await expect(save).resolves.toBe("vote-1");
+            expect(mocks.rpc).toHaveBeenCalledWith("save_committee_vote", {
+                target_period: "period-1", target_category: category, ranked_teams: revised, submit_now: true,
+            });
+        }
+    });
+
     it("ignores stale submitted caches and legacy votes after a ballot is deleted", async () => {
         localStorage.setItem("user_user-1_submitted_ballots", JSON.stringify({ "definition-1": true, men_team_overall: true }));
         localStorage.setItem("user_user-1_poll_ballot_definition-1", "[49]");

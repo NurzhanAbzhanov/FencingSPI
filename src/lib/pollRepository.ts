@@ -474,7 +474,7 @@ export async function loadPollBallot(categorySlug: PollCategorySlug, userId: str
     };
 }
 
-export async function savePollBallot(input: { definitionId: string; teamIds: number[]; submit: boolean; userId?: string }): Promise<string> {
+export async function savePollBallot(input: { definitionId: string; periodId?: string; teamIds: number[]; submit: boolean; userId?: string }): Promise<string> {
     const db = client();
     const progQuery = db.from('programs');
     const programs = (progQuery && typeof progQuery.select === 'function')
@@ -499,8 +499,11 @@ export async function savePollBallot(input: { definitionId: string; teamIds: num
         if (auth.error || !auth.data.user) throw new Error('Sign in again before saving your ballot.');
         const category = getPollCategorySpec(normalizeCategorySlug(input.definitionId as PollCategorySlug));
         const ballot = await loadPollBallot(category.slug, auth.data.user.id);
+        if (input.periodId && ballot.period.id !== input.periodId) {
+            throw new Error('The active poll has changed. Return to the ballot list and reopen your ballot.');
+        }
         if (!ballot.period.effectivelyOpen) throw new Error('This poll is not open.');
-        if (ballot.submitted) throw new Error('This ballot has already been submitted.');
+        if (ballot.submitted && !input.submit) throw new Error('Resubmit the complete ballot to update your vote.');
         if (ballot.prerequisite !== 'ready') throw new Error('Submit the overall ballot first.');
         const validation = validateBallotTeamIds(input.teamIds, input.submit ? category.rankLimit : input.teamIds.length,
             new Set(ballot.candidates.map((candidate) => candidate.teamId)), ballot.lockedTeamIds);
